@@ -1,0 +1,3 @@
+<?php
+// Notification modal placeholder
+?>

@@ -1,0 +1,105 @@
+<?php
+require_once __DIR__ . '/../includes/config.php';
+require_once __DIR__ . '/../includes/database.php';
+require_once __DIR__ . '/../includes/auth.php';
+require_once __DIR__ . '/../includes/functions.php';
+
+$auth->requireLogin();
+
+$db = Database::getInstance();
+$attempt_id = (int)$_GET['attempt_id'];
+
+// Get attempt details
+$attempt = $db->fetch("
+    SELECT s.*, q.title as quiz_title, q.passing_score, q.course_id, c.title as course_title
+    FROM submissions s
+    JOIN assessments q ON s.assessment_id = q.id
+    JOIN courses c ON q.course_id = c.id
+    WHERE s.id = ? AND s.user_id = ?
+", [$attempt_id, $_SESSION['user_id']]);
+
+if (!$attempt) {
+    redirect('/staff/my-courses.php');
+}
+
+// Calculate results
+$answers = json_decode($attempt['answers'], true);
+$score_percentage = $attempt['percentage'];
+$passed = $attempt['result'] == 'pass';
+
+$page_title = 'Quiz Results';
+?>
+<?php require_once __DIR__ . '/../shared/layouts/header.php'; ?>
+<?php require_once __DIR__ . '/../shared/layouts/sidebar.php'; ?>
+
+<div class="lg:ml-72 min-h-screen">
+    <div class="p-6">
+        <div class="max-w-3xl mx-auto">
+            <!-- Results Card -->
+            <div class="bg-white rounded-lg shadow p-8 text-center mb-6">
+                <?php if ($passed): ?>
+                <div class="inline-flex items-center justify-center w-20 h-20 bg-green-100 rounded-full mb-4">
+                    <i class="fas fa-check text-4xl text-green-600"></i>
+                </div>
+                <h1 class="text-3xl font-bold text-green-600 mb-2">Congratulations!</h1>
+                <p class="text-gray-600 mb-4">You passed the quiz!</p>
+                <?php else: ?>
+                <div class="inline-flex items-center justify-center w-20 h-20 bg-red-100 rounded-full mb-4">
+                    <i class="fas fa-times text-4xl text-red-600"></i>
+                </div>
+                <h1 class="text-3xl font-bold text-red-600 mb-2">Not Passed</h1>
+                <p class="text-gray-600 mb-4">You didn't meet the passing score.</p>
+                <?php endif; ?>
+                
+                <!-- Score Display -->
+                <div class="mb-6">
+                    <div class="text-5xl font-bold text-gray-800 mb-2"><?php echo $score_percentage; ?>%</div>
+                    <div class="w-full bg-gray-200 rounded-full h-4">
+                        <div class="bg-pink-600 h-4 rounded-full" style="width: <?php echo $score_percentage; ?>%"></div>
+                    </div>
+                    <p class="text-gray-600 mt-2">
+                        Score: <?php echo $attempt['score']; ?> / <?php 
+                        $total_points = $db->fetch("SELECT SUM(points) as total FROM questions WHERE assessment_id = ?", [$attempt['assessment_id']]);
+                        echo $total_points['total']; 
+                        ?>
+                    </p>
+                    <p class="text-gray-600">Passing Score: <?php echo $attempt['passing_score']; ?>%</p>
+                </div>
+                
+                <!-- Action Buttons -->
+                <div class="flex justify-center space-x-4">
+                    <?php if ($passed): ?>
+                    <a href="<?php echo BASE_URL; ?>staff/certificates.php?course_id=<?php echo $attempt['course_id']; ?>" class="bg-green-600 text-white px-6 py-2 rounded-lg hover:bg-green-700 transition">
+                        <i class="fas fa-certificate mr-2"></i> View Certificate
+                    </a>
+                    <?php else: ?>
+                    <?php 
+                    $attempt_count = $db->count('submissions', 'user_id = ? AND assessment_id = ?', [$_SESSION['user_id'], $attempt['assessment_id']]);
+                    if ($attempt_count < 3): 
+                    ?>
+                    <a href="quiz-take.php?id=<?php echo $attempt['assessment_id']; ?>" class="bg-yellow-600 text-white px-6 py-2 rounded-lg hover:bg-yellow-700 transition">
+                        <i class="fas fa-redo mr-2"></i> Retake Quiz
+                    </a>
+                    <?php endif; ?>
+                    <?php endif; ?>
+                    <a href="<?php echo BASE_URL; ?>staff/my-courses.php" class="bg-gray-600 text-white px-6 py-2 rounded-lg hover:bg-gray-700 transition">
+                        <i class="fas fa-home mr-2"></i> Back to Courses
+                    </a>
+                </div>
+            </div>
+            
+            <!-- Review Answers (if enabled) -->
+            <?php if ($passed && $quiz['show_answers']): ?>
+            <div class="bg-white rounded-lg shadow p-6">
+                <h3 class="text-xl font-semibold mb-4">Review Your Answers</h3>
+                <div class="space-y-4">
+                    <!-- Review answers here -->
+                    <p class="text-gray-500 text-center">Answer review feature coming soon...</p>
+                </div>
+            </div>
+            <?php endif; ?>
+        </div>
+    </div>
+</div>
+
+<?php require_once __DIR__ . '/../shared/layouts/footer.php'; ?>

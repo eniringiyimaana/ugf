@@ -1,0 +1,3 @@
+<?php
+// Profile modal placeholder
+?>

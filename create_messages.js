@@ -1,0 +1,1 @@
+const fs=require('fs');\nconst content = fs.readFileSync('messages_template.txt','utf8');\nfs.writeFileSync('messages.php',content,'utf8');\nconsole.log('messages.php created');
